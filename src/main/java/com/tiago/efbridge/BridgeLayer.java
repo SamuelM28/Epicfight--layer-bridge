@@ -23,6 +23,7 @@ import yesman.epicfight.client.renderer.patched.layer.PatchedLayer;
 import yesman.epicfight.client.renderer.patched.layer.RenderOriginalModelLayer;
 import yesman.epicfight.world.capabilities.entitypatch.LivingEntityPatch;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -94,7 +95,7 @@ public class BridgeLayer extends PatchedLayer<LivingEntity, LivingEntityPatch<Li
         if (cap.captures.isEmpty()) return;
         List<SkinnedMesh> meshes = new ArrayList<>();
         if (useSkinMesh) {
-            Object m = ((AssetAccessor) playerRenderer.getMeshProvider((LivingEntityPatch) patch)).get();
+            Object m = getPlayerMesh(patch);
             if (m instanceof SkinnedMesh sm) meshes.add(sm);
         } else {
             meshes.add(Meshes.HELMET.get());
@@ -125,6 +126,21 @@ public class BridgeLayer extends PatchedLayer<LivingEntity, LivingEntityPatch<Li
                 for (int i = 0; i < parts.size(); i++) parts.get(i).setHidden(wasHidden.get(i));
             }
         }
+    }
+
+    private Object getPlayerMesh(LivingEntityPatch<?> patch) {
+        try {
+            for (Method method : playerRenderer.getClass().getMethods()) {
+                if (method.getName().equals("getMeshProvider") && method.getParameterCount() == 1
+                        && method.getParameterTypes()[0].isAssignableFrom(patch.getClass())) {
+                    Object accessor = method.invoke(playerRenderer, patch);
+                    return accessor instanceof AssetAccessor ? ((AssetAccessor) accessor).get() : null;
+                }
+            }
+        } catch (ReflectiveOperationException e) {
+            LOGGER.warn("[EF Layer Bridge] No se pudo obtener el mesh de piel del jugador", e);
+        }
+        return null;
     }
 
     private void renderDirect(LivingEntity entity, RenderLayer layer, PoseStack poseStack, MultiBufferSource buffer,
